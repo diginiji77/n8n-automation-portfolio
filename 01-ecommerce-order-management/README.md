@@ -131,6 +131,13 @@ The workflows use database-level safeguards, including atomic inventory updates 
 │   ├── 03-order-processing.json
 │   └── 04-error-handling.json
 │
+├── screenshots/
+│   ├── 01-database-setup.png
+│   ├── 02-order-management.png
+│   ├── 03-order-processing-1.png
+│   ├── 03-order-processing-2.png
+│   └── 04-error-handling.png
+│
 └── README.md
 ```
 
