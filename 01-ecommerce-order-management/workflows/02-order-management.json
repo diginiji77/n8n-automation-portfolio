@@ -1,0 +1,714 @@
+{
+  "name": "Simulation 17-1 — E-commerce Order Management",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "skincare-order",
+        "options": {
+          "responseCode": {
+            "values": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        1072
+      ],
+      "id": "5456cf52-3e83-423c-9d53-b7a5ee4ad9ca",
+      "name": "Webhook",
+      "webhookId": "f3e8ded5-c8fd-40d8-8593-111f13dc91c1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = $('Webhook').first().json;\nconst payload = input.body ?? input;\n\nreturn {\n  json: {\n    ...input,\n    ...payload,\n    order_id: `ORD-${$execution.id}`,\n    created_at: new Date().toISOString(),\n    order_status: 'Received',\n    inventory_status: 'Not Deducted',\n    fulfillment_status: 'Not Recorded',\n    confirmation_status: 'Not Sent',\n    last_error: ''\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1072
+      ],
+      "id": "ca847cce-d490-4b83-a3b0-0a469c19643f",
+      "name": "Generate Order ID"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const order = $('Generate Order ID').first().json;\n\nconst missingFields = [];\n\nfor (const field of ['customer_name', 'email', 'phone', 'address']) {\n  if (!order[field] || !String(order[field]).trim()) {\n    missingFields.push(field);\n  }\n}\n\nif (!Array.isArray(order.products) || order.products.length === 0) {\n  missingFields.push('products');\n}\n\nconst invalidEmail =\n  !order.email ||\n  !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(order.email).trim());\n\nconst invalidProducts =\n  Array.isArray(order.products) &&\n  order.products.some(p =>\n    !p ||\n    typeof p !== 'object' ||\n    Array.isArray(p) ||\n    !p.product_id ||\n    !String(p.product_id).trim() ||\n    !Number.isInteger(Number(p.quantity)) ||\n    Number(p.quantity) <= 0\n  );\n\nlet validationStatus = 'Valid';\n\nif (missingFields.length > 0) {\n  validationStatus = 'Incomplete';\n}\n\nif (invalidEmail || invalidProducts) {\n  validationStatus = 'Invalid Information';\n}\n\nreturn {\n  json: {\n    ...order,\n    missing_fields: missingFields,\n    validation_status: validationStatus\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        1072
+      ],
+      "id": "dbbab29c-dde5-42c3-8895-9e9d87453f86",
+      "name": "Validate Order"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7b2839a3-966f-4305-a406-57c06183e9cb",
+              "leftValue": "={{ $json.validation_status }}",
+              "rightValue": "Valid",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        1072
+      ],
+      "id": "6abe549a-2644-4b1d-865d-ea75a8969af3",
+      "name": "Is Order Valid?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7c70206f-d6b6-4417-b729-22b9ad78b98a",
+              "leftValue": "={{ /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String($json.email ?? '').trim()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        1264
+      ],
+      "id": "133371e4-2034-4e62-b72f-0a5bbc5126ab",
+      "name": "Is Customer Email Usable?"
+    },
+    {
+      "parameters": {
+        "fromEmail": "website@example.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Action Required: Please Correct Your Order",
+        "html": "=<div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: auto;\">\n\n  <h2 style=\"color: #b36b5e;\">We Need a Little More Information</h2>\n\n  <p>Hello {{ $json.customer_name || 'there' }},</p>\n\n  <p>Thank you for placing an order with our store!</p>\n\n  <p>We received your order, but we need you to correct or complete some information before we can process it.</p>\n\n  <div style=\"background-color: #fff4f1; padding: 15px; border-left: 4px solid #b36b5e; margin: 20px 0;\">\n    <strong>Order Reference:</strong> {{ $json.order_id }}<br>\n    <strong>Information requiring attention:</strong><br>\n    {{ $json.last_error }}\n  </div>\n\n  <p>Please reply to this email with the necessary corrections so we can continue processing your order.</p>\n\n  <p><strong>Please note:</strong> Your order has not been processed yet.</p>\n\n  <p>Thank you for your patience and understanding!</p>\n\n  <p>Best regards,<br>\n  <strong>Customer Support Team</strong></p>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1568,
+        1168
+      ],
+      "id": "d4b7ce43-2d5d-43b1-8a75-aabe33111857",
+      "name": "Ask Customer To Fix",
+      "webhookId": "00a9d7cb-0c3b-4ee6-a789-578d69ec5fc0"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#n8n-test",
+          "mode": "name"
+        },
+        "text": "=⚠️ *Order Requires Manual Review*  An incoming order could not pass validation, and the customer does not have a usable email address. The customer cannot be contacted automatically.  *Order Details* • Order ID: {{ $json.order_id }} • Customer: {{ $json.customer_name || 'Not provided' }} • Email: {{ $json.email || 'Not provided' }} • Phone: {{ $json.phone || 'Not provided' }}  *Issue* {{ $json.last_error }}  *Required Action* Please review the order and contact the customer manually if possible. Correct the missing or invalid information before processing.  *Order Status:* {{ $json.validation_status }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1568,
+        1360
+      ],
+      "id": "a4e9719f-a5ad-4b50-803b-8398a12640ec",
+      "name": "Send a message",
+      "webhookId": "43b8675a-36e9-4443-bd18-f2bd14127fb8"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "84038e04-5f28-4627-8a3a-101a30afc100",
+              "leftValue": "={{ $json.duplicate_found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        880
+      ],
+      "id": "08548938-fdd4-43c2-bff0-d0ce61aeb730",
+      "name": "Is Duplicate Order?"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#n8n-test",
+          "mode": "name"
+        },
+        "text": "=⚠️ *Potential Duplicate Order Detected*\n\nA customer may have submitted the same order more than once within 10 minutes.\n\n*Current Order:* {{ $json.order_id }}\n*Previous Order:* {{ $json.last_error.replace('Duplicate of ', '') }}\n*Customer:* {{ $json.customer_name }}\n*Email:* {{ $json.email }}\n\n*Required Action:* Please review both orders and determine whether the second submission is intentional.\n\nNo customer notification has been sent.\nThe order has not been processed automatically.\n\n*Status:* Potential Duplicate",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1792,
+        784
+      ],
+      "id": "81ec3fac-3582-494e-83a6-3f25becde4a7",
+      "name": "Inform Team of Duplicates",
+      "webhookId": "3baf3f0b-0d5a-48cf-96e3-8ed559ddbfbd"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#n8n-test",
+          "mode": "name"
+        },
+        "text": "=📦 *Order Pending Review — Insufficient Stock*\n\nAn incoming order contains one or more products that are currently unavailable.\n\n*Order Details*\n• *Order ID:* {{ $json.order_id }}\n• *Customer:* {{ $json.customer_name }}\n• *Email:* {{ $json.email }}\n• *Phone:* {{ $json.phone }}\n\n*Unavailable Products*\n{{ $('Evaluate Stock Availability').first().json.unavailable_products.map(p => `• ${p.product_name} (ID: ${p.product_id}) — Requested: ${p.requested_quantity}, Available: ${p.available_quantity}`).join('\\n') }}\n\n⚠️ *Action Required*\nThe customer has been emailed and asked whether they would prefer to wait for restocking or cancel their order.\n\nPlease:\n1. Review the unavailable products.\n2. Check stock availability and expected restocking dates.\n3. Follow up based on the customer's decision.\n\n*Order Status:* Pending Review\n\n_Automated notification from n8n_",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2512,
+        1008
+      ],
+      "id": "5eea9b94-32ce-45da-8f0f-fcd268e790ff",
+      "name": "Notify Team - Out of Stock",
+      "webhookId": "d7c2401f-b190-4e0e-9f5f-2bd9054157f2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO orders (\n    order_id,\n    customer_name,\n    email,\n    phone,\n    address,\n    raw_payload\n)\nVALUES ($1, $2, $3, $4, $5, $6::jsonb)\nON CONFLICT (order_id)\nDO UPDATE SET\n    raw_payload = EXCLUDED.raw_payload\nRETURNING *;",
+        "options": {
+          "queryReplacement": "={{ $json.order_id }},\n{{ $json.customer_name }},\n{{ $json.email }},\n{{ $json.phone }},\n{{ $json.address }},\n{{ JSON.stringify($json) }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        448,
+        1072
+      ],
+      "id": "84cd1c07-29b6-4739-9f3b-c764b8d20c2d",
+      "name": "Save Incoming Order"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE orders\nSET\n    order_status = $1,\n    last_error = $2\nWHERE order_id = $3\nRETURNING *;",
+        "options": {
+          "queryReplacement": "={{ $json.validation_status }}, {{ $json.missing_fields.join(', ') || 'Invalid email or product information' }}, {{ $json.order_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1120,
+        1264
+      ],
+      "id": "35420bfd-7f68-47a7-ad40-40ccd3a089d8",
+      "name": "Update Invalid Order Status"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH current_order AS (\n    SELECT\n        $1::text AS email,\n        $2::jsonb AS products,\n        $3::timestamptz AS created_at,\n        $4::text AS order_id\n),\nmatches AS (\n    SELECT o.order_id\n    FROM orders o\n    CROSS JOIN current_order c\n    WHERE LOWER(TRIM(o.email)) = LOWER(TRIM(c.email))\n      AND o.order_id <> c.order_id\n      AND o.created_at BETWEEN\n          c.created_at - INTERVAL '10 minutes'\n          AND c.created_at\n      AND (\n          SELECT jsonb_agg(\n              jsonb_build_object(\n                  'product_id', p->>'product_id',\n                  'quantity', (p->>'quantity')::integer\n              )\n              ORDER BY p->>'product_id', p->>'quantity'\n          )\n          FROM jsonb_array_elements(o.raw_payload->'products') p\n      ) = (\n          SELECT jsonb_agg(\n              jsonb_build_object(\n                  'product_id', p->>'product_id',\n                  'quantity', (p->>'quantity')::integer\n              )\n              ORDER BY p->>'product_id', p->>'quantity'\n          )\n          FROM jsonb_array_elements(c.products) p\n      )\n)\nSELECT\n    o.order_id,\n    o.customer_name,\n    o.email,\n    o.phone,\n    o.address,\n    o.order_status,\n    o.inventory_status,\n    o.fulfillment_status,\n    o.confirmation_status,\n    o.created_at,\n    o.raw_payload->'products' AS products,\n    EXISTS (SELECT 1 FROM matches) AS duplicate_found,\n    COALESCE(\n        (SELECT order_id FROM matches LIMIT 1),\n        ''\n    ) AS duplicate_order_id\nFROM orders o\nCROSS JOIN current_order c\nWHERE o.order_id = c.order_id;",
+        "options": {
+          "queryReplacement": "={{ $json.email }}, {{ JSON.stringify($json.products) }}, {{ $json.created_at }}, {{ $json.order_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1120,
+        880
+      ],
+      "id": "653884ea-6d28-422e-bcdc-5e530e64ab53",
+      "name": "Check Duplicate Order"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE orders\nSET\n    order_status = 'Potential Duplicate',\n    last_error = 'Duplicate of ' || $1\nWHERE order_id = $2\nRETURNING *;",
+        "options": {
+          "queryReplacement": "={{ $json.duplicate_order_id }},\n{{ $json.order_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1568,
+        784
+      ],
+      "id": "d09373e5-c67e-464d-b3ec-13b1a13bd29d",
+      "name": "Mark Potential Duplicate1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    o.order_id,\n    o.customer_name,\n    o.email,\n    o.phone,\n    o.address,\n    o.order_status,\n    o.created_at,\n    o.raw_payload->'products' AS products,\n    p->>'product_id' AS product_id,\n    COALESCE(i.product_name, p->>'product_name') AS product_name,\n    COALESCE(i.available_quantity, 0) AS available_quantity\nFROM orders o\nLEFT JOIN LATERAL\n    jsonb_array_elements(\n        CASE\n            WHEN jsonb_typeof(o.raw_payload->'products') = 'array'\n            THEN o.raw_payload->'products'\n            ELSE '[]'::jsonb\n        END\n    ) AS p ON TRUE\nLEFT JOIN inventory i\n    ON i.product_id = p->>'product_id'\nWHERE o.order_id = $1\nORDER BY p->>'product_id';",
+        "options": {
+          "queryReplacement": "={{ $json.order_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1568,
+        976
+      ],
+      "id": "e83dd4e2-d6c8-4d31-8dd8-0077656c2074",
+      "name": "Check Inventory"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(item => item.json);\n\n// Find the original order containing the products array\nconst order = rows.find(row => Array.isArray(row.products));\n\nif (!order) {\n  throw new Error('Original order data with products array was not found.');\n}\n\nconst unavailableProducts = [];\n\n// Reject empty product lists\nif (order.products.length === 0) {\n  unavailableProducts.push({\n    reason: 'Order contains no products.'\n  });\n}\n\n// Combine quantities for repeated product IDs\nconst requestedProducts = new Map();\n\nfor (const product of order.products) {\n  const productId = String(product.product_id);\n  const existing = requestedProducts.get(productId);\n\n  if (existing) {\n    existing.requested_quantity += Number(product.quantity);\n  } else {\n    requestedProducts.set(productId, {\n      product_id: product.product_id,\n      product_name: product.product_name,\n      requested_quantity: Number(product.quantity)\n    });\n  }\n}\n\n// Check combined quantities against inventory\nfor (const product of requestedProducts.values()) {\n  const inventoryRow = rows.find(\n    row => String(row.product_id) === String(product.product_id)\n  );\n\n  if (!inventoryRow) {\n    unavailableProducts.push({\n      ...product,\n      available_quantity: null,\n      reason: 'Product not found in inventory lookup'\n    });\n    continue;\n  }\n\n  const available = Number(inventoryRow.available_quantity);\n\n  if (\n    !Number.isFinite(product.requested_quantity) ||\n    !Number.isFinite(available) ||\n    available < product.requested_quantity\n  ) {\n    unavailableProducts.push({\n      ...product,\n      available_quantity: Number.isFinite(available) ? available : null\n    });\n  }\n}\n\nreturn [{\n  json: {\n    ...order,\n    inventory_check_passed: unavailableProducts.length === 0,\n    unavailable_products: unavailableProducts\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        976
+      ],
+      "id": "449bef6b-f7f7-414e-8f61-4087d2daf9b7",
+      "name": "Evaluate Stock Availability"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "797febc8-ecf5-44f4-b6f8-0ce0afe8d5dd",
+              "leftValue": "={{ $json.inventory_check_passed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2016,
+        976
+      ],
+      "id": "527406c5-fbcd-4bcf-ad02-70371ccdfc33",
+      "name": "Is Stock Available?1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE orders\nSET\n    order_status = 'Pending Review',\n    inventory_status = 'Insufficient Stock',\n    last_error = $1\nWHERE order_id = $2\nRETURNING *;",
+        "options": {
+          "queryReplacement": "={{ $json.unavailable_products.map(p => `${p.product_name}: requested ${p.requested_quantity}, available ${p.available_quantity}`).join('; ')}}\n{{ $json.order_id }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        2240,
+        1072
+      ],
+      "id": "59563df0-f2a1-4a23-89b1-1e3a4808e852",
+      "name": "Mark Order Pending Review"
+    },
+    {
+      "parameters": {
+        "fromEmail": "website@example.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "An Update About Your Order",
+        "html": "=<div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: auto;\">\n\n  <h2 style=\"color: #b36b5e;\">An Update About Your Order</h2>\n\n  <p>Hello {{ $json.customer_name || 'there' }},</p>\n\n  <p>Thank you for shopping with us!</p>\n\n  <p>We've reviewed your order <strong>{{ $json.order_id }}</strong>, but unfortunately, we don't currently have enough stock to fulfill some of the items you requested.</p>\n\n  <div style=\"background-color: #fff4f1; padding: 15px; border-left: 4px solid #b36b5e; margin: 20px 0;\">\n    <strong>Items requiring attention:</strong><br>\n    {{ $('Evaluate Stock Availability').first().json.unavailable_products.map(p => `${p.product_name} — Requested: ${p.requested_quantity}, Available: ${p.available_quantity}`).join('<br>') }}\n  </div>\n\n  <p>We'd like to know how you'd prefer us to proceed:</p>\n\n  <ul>\n    <li>Wait until the unavailable products are back in stock.</li>\n    <li>Cancel your order.</li>\n  </ul>\n\n  <p>Please reply to this email with your preference. Your order is currently on hold and has not been processed.</p>\n\n  <p>We apologize for the inconvenience and appreciate your understanding.</p>\n\n  <p>Best regards,<br>\n  <strong>Customer Support Team</strong></p>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2528,
+        1200
+      ],
+      "id": "8b272657-2a1e-46d3-8a67-7c981a5f36b9",
+      "name": "Notify Customer - Out of Stock.",
+      "webhookId": "5fdb14fe-366c-4364-a4c5-467bf8ac69b9"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "fM3ZW4NufmDiKH20",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/fM3ZW4NufmDiKH20",
+          "cachedResultName": "Simulation 17-2 — Order Processing"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "order_id": "={{ $json.order_id }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "address": "={{ $json.address }}",
+            "products": "={{ $json.products }}"
+          },
+          "matchingColumns": [
+            ""
+          ],
+          "schema": [
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "products",
+              "displayName": "products",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": "={{ true }}"
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2240,
+        864
+      ],
+      "id": "0074de9a-9041-417a-bef9-df4857a5ea26",
+      "name": "Call 'Simulation 17-2 — Order Processing'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Generate Order ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Order ID": {
+      "main": [
+        [
+          {
+            "node": "Save Incoming Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Order": {
+      "main": [
+        [
+          {
+            "node": "Is Order Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Order Valid?": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Invalid Order Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Customer Email Usable?": {
+      "main": [
+        [
+          {
+            "node": "Ask Customer To Fix",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate Order?": {
+      "main": [
+        [
+          {
+            "node": "Mark Potential Duplicate1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Inventory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Incoming Order": {
+      "main": [
+        [
+          {
+            "node": "Validate Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Invalid Order Status": {
+      "main": [
+        [
+          {
+            "node": "Is Customer Email Usable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate Order": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate Order?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Potential Duplicate1": {
+      "main": [
+        [
+          {
+            "node": "Inform Team of Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Inventory": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Stock Availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Stock Availability": {
+      "main": [
+        [
+          {
+            "node": "Is Stock Available?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Stock Available?1": {
+      "main": [
+        [
+          {
+            "node": "Call 'Simulation 17-2 — Order Processing'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Order Pending Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Order Pending Review": {
+      "main": [
+        [
+          {
+            "node": "Notify Customer - Out of Stock.",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Team - Out of Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Customer - Out of Stock.": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "tZLmlX6FKKkpF4xX",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "versionId": "d9712aa4-11ed-43d6-8363-11d48835cacd",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "id": "mKzFOGWdc63xJ2Ti",
+  "tags": []
+}
