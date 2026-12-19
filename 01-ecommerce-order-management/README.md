@@ -80,6 +80,23 @@ flowchart TD
 
 The workflows use database-level safeguards, including atomic inventory updates and duplicate protection, to improve reliability and prevent repeated processing from unintentionally deducting stock more than once.
 
+## Workflow Screenshots
+
+### 1. Database Setup
+![Database Setup](screenshots/01-database-setup.png)
+
+### 2. Order Management
+![Order Management](screenshots/02-order-management.png)
+
+### 3. Order Processing — Part 1
+![Order Processing - Part 1](screenshots/03-order-processing-1.png)
+
+### 4. Order Processing — Part 2
+![Order Processing - Part 2](screenshots/03-order-processing-2.png)
+
+### 5. Error Handling
+![Error Handling](screenshots/04-error-handling.png)
+
 ## Key Features
 
 - Automated order intake and validation
