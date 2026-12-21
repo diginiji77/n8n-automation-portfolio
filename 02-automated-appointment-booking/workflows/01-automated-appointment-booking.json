@@ -1,1 +1,1003 @@
-
+{
+  "name": "Simulation 16 - Automated Appointment Booking",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "appointment-booking",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        64,
+        -128
+      ],
+      "id": "f4fed63b-654f-4f51-9eda-644d47a3f21e",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "BrightPath Appointment Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "created_at": "={{ $now.toISO() }}",
+            "request_id": "={{ $json.request_id }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "email": "={{ $json.email }}",
+            "appointment_date": "={{ $json.appointment_date }}",
+            "appointment_time": "={{ $json.appointment_time }}",
+            "status": "={{ $json.isValidEmail ? 'Pending' : 'Invalid' }}",
+            "timezone": "={{ $json.timezone }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "appointment_date",
+              "displayName": "appointment_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "appointment_time",
+              "displayName": "appointment_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        512,
+        -128
+      ],
+      "id": "224a9cd6-c06d-4028-965f-04a949a0c99c",
+      "name": "Record Submissions"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const email = (\n  $json.body?.email ||\n  $json.email ||\n  ''\n).trim();\n\nconst isValidEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\n\nconst customerName =\n  $json.body?.customer_name ||\n  $json.customer_name ||\n  '';\n\nconst appointmentDate =\n  $json.body?.appointment_date ||\n  $json.appointment_date ||\n  '';\n\nconst appointmentTime =\n  $json.body?.appointment_time ||\n  $json.appointment_time ||\n  '';\n\nconst timezone =\n  $json.body?.timezone ||\n  $json.timezone ||\n  '';\n\nreturn {\n  json: {\n    ...$json,\n    customer_name: customerName,\n    email: email,\n    appointment_date: appointmentDate,\n    appointment_time: appointmentTime,\n    timezone: timezone,\n    request_id: $execution.id,\n    isValidEmail: isValidEmail\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -128
+      ],
+      "id": "ffc07323-797e-4aed-87b7-729ed024f5e4",
+      "name": "Create Id - Validate Email"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "30aa77dd-d3c0-4fe1-b290-2e22ffeedfe7",
+              "leftValue": "={{ $('Create Id - Validate Email').first().json.isValidEmail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        736,
+        -128
+      ],
+      "id": "f17eea51-383d-43bc-a822-b0751cb8c380",
+      "name": "Separate Valid-Invalid requests"
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "timeMin": "={{ DateTime.fromISO($('Webhook').first().json.appointment_date + 'T' + $('Webhook').first().json.appointment_time, { zone: $('Webhook').first().json.timezone }).toISO() }}",
+        "timeMax": "={{ DateTime.fromISO($('Webhook').first().json.appointment_date + 'T' + $('Webhook').first().json.appointment_time, { zone: $('Webhook').first().json.timezone }).plus({ hours: 1 }).toISO() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        -224
+      ],
+      "id": "2874a7e4-7757-48b4-904a-7c9cb9453e81",
+      "name": "Get availability in a calendar"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2945c96b-9c3d-41dd-aa91-3f5f3d7ce62c",
+              "leftValue": "={{ $json.available }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1184,
+        -224
+      ],
+      "id": "ab0487d7-c721-4de9-ab3a-fcb61ed17adb",
+      "name": "If Available"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "start": "={{ DateTime.fromISO($('Webhook').first().json.appointment_date + 'T' + $('Webhook').first().json.appointment_time, { zone: $('Webhook').first().json.timezone }).toISO() }}",
+        "end": "={{ DateTime.fromISO($('Webhook').first().json.appointment_date + 'T' + $('Webhook').first().json.appointment_time, { zone: $('Webhook').first().json.timezone }).plus({ hours: 1 }).toISO() }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ $('Webhook').first().json.email }}"
+          ],
+          "description": "Customer name, email, and request ID",
+          "location": "",
+          "summary": "=Free Consultation – {{ $('Webhook').first().json.customer_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1408,
+        -320
+      ],
+      "id": "6e49a887-ad14-4d77-a7f1-30cbea6f0de9",
+      "name": "Create event"
+    },
+    {
+      "parameters": {
+        "fromEmail": "website@example.com",
+        "toEmail": "={{ $('Webhook').first().json.email }}",
+        "subject": "Your BrightPath Consultation Is Confirmed!",
+        "html": "=<p>Hello {{ $('Create Id - Validate Email').first().json.customer_name }},</p>\n\n<p>Great news! Your free introductory consultation with <strong>BrightPath Consulting</strong> has been successfully booked.</p>\n\n<p>Here are your appointment details:</p>\n\n<ul>\n  <li><strong>Date:</strong> {{ $('Create Id - Validate Email').first().json.appointment_date }}</li>\n  <li><strong>Time:</strong> {{ $('Create Id - Validate Email').first().json.appointment_time }}</li>\n  <li><strong>Duration:</strong> 60 minutes</li>\n  <li><strong>Timezone:</strong> {{ $('Create Id - Validate Email').first().json.timezone }}</li>\n</ul>\n\n<p>We look forward to speaking with you!</p>\n\n<p>Best regards,<br>\n<strong>BrightPath Consulting Team</strong></p>\n\n<hr>\n\n<p style=\"font-size:12px; color:#666;\">\nThis is an automated message. Please do not reply to this email, as this inbox is not monitored.\n</p>\n\n<p style=\"font-size:12px; color:#666;\">\nFor questions or assistance, please contact our team through the BrightPath Consulting website.\n</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1856,
+        -320
+      ],
+      "id": "8a36e03d-51ac-4550-b430-bae9acd0e3b3",
+      "name": "customer confirmation by email"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#n8n-test",
+          "mode": "name"
+        },
+        "text": "=🎉 NEW CONSULTATION BOOKED\n\nHello BrightPath team,\n\nA new consultation has been successfully booked!\n\nClient: {{ $('Webhook').first().json.customer_name }}\nEmail: {{ $('Webhook').first().json.email }}\n\nAppointment Details:\n📅 Date: {{ $('Webhook').first().json.appointment_date }}\n🕒 Time: {{ $('Webhook').first().json.appointment_time }}\n⏱️ Duration: 60 minutes\n🌍 Timezone: {{ $('Webhook').first().json.timezone }}\n\nThe appointment has been added to Google Calendar.\n\nPlease make sure the team is prepared for the consultation! ",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2080,
+        -320
+      ],
+      "id": "e699b857-408a-4d51-b781-23f62da47d38",
+      "name": "Send a message to team"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "BrightPath Appointment Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Bookings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Create Id - Validate Email').first().json.request_id }}",
+            "status": "Unavailable"
+          },
+          "matchingColumns": [
+            "request_id"
+          ],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "appointment_date",
+              "displayName": "appointment_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "appointment_time",
+              "displayName": "appointment_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1408,
+        -128
+      ],
+      "id": "17283e2b-f4c8-4b59-8a8a-1f464e46698d",
+      "name": "Update row for unavailable slots",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "BrightPath Appointment Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Create Id - Validate Email').first().json.request_id }}",
+            "calendar_event_id": "={{ $('Create event').first().json.id }}",
+            "status": "Confirmed"
+          },
+          "matchingColumns": [
+            "request_id"
+          ],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "appointment_date",
+              "displayName": "appointment_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "appointment_time",
+              "displayName": "appointment_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1632,
+        -320
+      ],
+      "id": "40601b70-62a2-429e-bd86-6a85a4c88af6",
+      "name": "Update row for available slots"
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('Webhook').first().json.body || $('Webhook').first().json;\n\nconst timezone = request.timezone;\nconst requestedDate = request.appointment_date;\n\nconst startDate = DateTime.fromISO(requestedDate, { zone: timezone })\n  .minus({ days: 7 })\n  .startOf('day');\n\nconst endDate = startDate.plus({ days: 14 });\n\nconst candidates = [];\n\nlet currentDate = startDate;\n\nwhile (currentDate < endDate) {\n\n  // Monday-Friday only\n  if (currentDate.weekday <= 5) {\n\n    // Business hours: 9 AM to 4 PM start times\n    for (let hour = 9; hour <= 16; hour++) {\n\n      const start = currentDate.set({\n        hour,\n        minute: 0,\n        second: 0,\n        millisecond: 0\n      });\n\n      const end = start.plus({ hours: 1 });\n\n      // Only future appointments\n      if (start > DateTime.now().setZone(timezone)) {\n        candidates.push({\n          json: {\n            request_id: $('Create Id - Validate Email').first().json.request_id,\n            start: start.toISO(),\n            end: end.toISO(),\n            timezone\n          }\n        });\n      }\n    }\n  }\n\n  currentDate = currentDate.plus({ days: 1 });\n}\n\nreturn candidates;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        -128
+      ],
+      "id": "d992d4d0-d498-4b7b-9502-854dee6cdaff",
+      "name": "Generate Alternative Slots"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "limit": 250,
+        "timeMin": "={{ DateTime.fromISO($('Webhook').first().json.body.appointment_date, { zone: $('Webhook').first().json.body.timezone }).minus({ days: 7 }).startOf('day').toISO() }}",
+        "timeMax": "={{ DateTime.fromISO($('Webhook').first().json.body.appointment_date, { zone: $('Webhook').first().json.body.timezone }).plus({ days: 7 }).endOf('day').toISO() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1856,
+        -128
+      ],
+      "id": "862166c6-5f86-44d1-af09-7ea1cb38bacb",
+      "name": "Get Calendar Events",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "alternatives",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2528,
+        -128
+      ],
+      "id": "6f8a1f2d-73fa-456f-a47c-6161c3f998db",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "jsCode": "const candidates = $('Generate Alternative Slots').all();\nconst events = $('Get Calendar Events').all();\n\nconst availableSlots = [];\n\nfor (const candidate of candidates) {\n  const slotStart = new Date(candidate.json.start).getTime();\n  const slotEnd = new Date(candidate.json.end).getTime();\n\n  const overlaps = events.some(item => {\n    const event = item.json;\n\n    if (event.status === 'cancelled') return false;\n\n    const eventStartValue =\n      event.start?.dateTime || event.start?.date;\n\n    const eventEndValue =\n      event.end?.dateTime || event.end?.date;\n\n    if (!eventStartValue || !eventEndValue) return false;\n\n    const eventStart = new Date(eventStartValue).getTime();\n    const eventEnd = new Date(eventEndValue).getTime();\n\n    return slotStart < eventEnd && slotEnd > eventStart;\n  });\n\n  if (!overlaps) {\n    availableSlots.push(candidate);\n  }\n\n  if (availableSlots.length === 3) break;\n}\n\nreturn availableSlots;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        -128
+      ],
+      "id": "f9689646-6b28-4eda-9239-792d72b1b7b8",
+      "name": "Decide the Alternatives",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "BrightPath Appointment Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1678795271,
+          "mode": "list",
+          "cachedResultName": "Alternative Slots",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=1678795271"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $json.request_id }}",
+            "start": "={{ $json.start }}",
+            "end": "={{ $json.end }}",
+            "timezone": "={{ $json.timezone }}",
+            "status": "offered",
+            "slot_number": "={{ $itemIndex + 1 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "slot_number",
+              "displayName": "slot_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2304,
+        -128
+      ],
+      "id": "2cc10c73-dae9-454a-a614-9d3c296ffd7a",
+      "name": "Save Alternative Slots"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": false,\n  \"status\": \"invalid_email\",\n  \"message\": \"Please provide a valid email address and submit your appointment request again.\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        976,
+        -32
+      ],
+      "id": "d6f0a9d7-d588-4d9a-9372-39a8982a8483",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "fromEmail": "website@example.com",
+        "toEmail": "={{ $('Webhook').first().json.body?.email || $('Webhook').first().json.email }}",
+        "subject": "Alternative Consultation Times – BrightPath Consulting",
+        "html": "={{\n  `<p>Hi ${$('Create Id - Validate Email').first().json.customer_name},</p>\n\n  <p>Unfortunately, your requested appointment time is unavailable.</p>\n\n  <p>However, we've found the following alternative appointment options for you:</p>\n\n  <ul>\n    ${$json.alternatives.map((a, i) => `\n      <li>\n        <strong>Option ${i + 1}:</strong>\n        ${DateTime.fromISO(a.start).setZone(a.timezone).toFormat('dd LLL yyyy, HH:mm')}\n        –\n        ${DateTime.fromISO(a.end).setZone(a.timezone).toFormat('HH:mm')}\n        <br>\n        <a href=\"http://localhost:5678/webhook-test/select-alternative?request_id=${encodeURIComponent(a.request_id)}&slot=${encodeURIComponent(a.slot_number)}\">Choose Option ${i + 1}</a>\n      </li>\n      <br>\n    `).join('')}\n  </ul>\n\n  <p>Please click your preferred option to request a booking.</p>\n\n  <p>We'll check availability again before confirming your appointment.</p>\n\n  <p>Best regards,<br>\n  BrightPath Consulting Team</p>`\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2752,
+        -128
+      ],
+      "id": "2d7c9e3e-b6c4-4d02-9c61-29186b2bd507",
+      "name": "Send Alternative Slots email"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Create Id - Validate Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Id - Validate Email": {
+      "main": [
+        [
+          {
+            "node": "Record Submissions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Submissions": {
+      "main": [
+        [
+          {
+            "node": "Separate Valid-Invalid requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separate Valid-Invalid requests": {
+      "main": [
+        [
+          {
+            "node": "Get availability in a calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get availability in a calendar": {
+      "main": [
+        [
+          {
+            "node": "If Available",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Available": {
+      "main": [
+        [
+          {
+            "node": "Create event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update row for unavailable slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create event": {
+      "main": [
+        [
+          {
+            "node": "Update row for available slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "customer confirmation by email": {
+      "main": [
+        [
+          {
+            "node": "Send a message to team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row for available slots": {
+      "main": [
+        [
+          {
+            "node": "customer confirmation by email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row for unavailable slots": {
+      "main": [
+        [
+          {
+            "node": "Generate Alternative Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Alternative Slots": {
+      "main": [
+        [
+          {
+            "node": "Get Calendar Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Calendar Events": {
+      "main": [
+        [
+          {
+            "node": "Decide the Alternatives",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Send Alternative Slots email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide the Alternatives": {
+      "main": [
+        [
+          {
+            "node": "Save Alternative Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Alternative Slots": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Europe/Berlin",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
